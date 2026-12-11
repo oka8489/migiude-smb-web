@@ -38,25 +38,46 @@ function hdHtml(){
   const tile = (x) => '<button type="button" class="hd-tile' + (x.n ? ' on' : '') + '" data-page="manager"><span class="hd-tile-t">' + x.k + '</span><span class="hd-tile-n">' + x.n + '</span>'
     + '<span class="hd-tile-s">' + (x.n ? escHtml(x.items.slice(0, 2).join('、')) + (x.n > 2 ? ' ほか' : '') : 'まだ') + '</span></button>';
 
-  const W = 1000, H = 140, ux = [W / 6, W / 2, W * 5 / 6];
-  const sen = [];
-  kiso.forEach((x, i) => {
-    const bx = (i + 0.5) / kiso.length * W;
-    ux.forEach((tx, j) => {
-      const off = (i - (kiso.length - 1) / 2) * 14;
-      sen.push('<path class="hd-sen' + (x.n ? ' on' : '') + '" d="M' + bx + ',' + H + ' C' + bx + ',' + (H * 0.45) + ' ' + (tx + off) + ',' + (H * 0.55) + ' ' + (tx + off) + ',0"/>');
-    });
-  });
-  return '<div class="hd">'
-    + (zenbu ? '<div class="hd-sum"><span class="hd-sum-n">' + zenbu + '</span><span class="hd-sum-t">件のデータと道具が、AI社員につながっています</span></div>'
-        : '<div class="hd-sum"><span class="hd-sum-t">会社のデータと道具は、まだAI社員につながっていません</span></div>')
+  return '<div class="hd" id="hd">'
+    + (zenbu ? '<div class="hd-sum"><span class="hd-sum-n">' + zenbu + '</span><span class="hd-sum-t">件のデータと道具が、Claudeにつながっています</span></div>'
+        : '<div class="hd-sum"><span class="hd-sum-t">会社のデータと道具は、まだClaudeにつながっていません</span></div>')
+    + '<svg class="hd-svg" id="hd-svg" aria-hidden="true"></svg>'
     + '<div class="hd-ue">' + ue + '</div>'
-    + '<svg class="hd-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' + sen.join('') + '</svg>'
+    + '<div class="hd-naka"><span class="hd-yaji shita"></span><div class="hd-claude" id="hd-claude"><span class="hd-claude-t">Claude</span><span class="hd-claude-s">会社のデータと道具を受け取って、AI社員として働く</span></div><span class="hd-yaji ue"></span></div>'
     + '<div class="hd-kiso"><div class="hd-kiso-h">会社のデータ</div><div class="hd-tiles">' + kiso.map(tile).join('') + '</div></div>'
     + (zenbu ? '' : '<div class="hd-tsugi">最初は「オントロジー」の「導入の順番」から、会社のデータをつなぎます。</div>')
     + '</div>';
 }
+
+function hdSen(){
+  const root = document.getElementById('hd'), svg = document.getElementById('hd-svg'), cl = document.getElementById('hd-claude');
+  if (!root || !svg || !cl) return;
+
+  const R = root.getBoundingClientRect(), z = (R.width / root.offsetWidth) || 1, W = root.offsetWidth, H = root.offsetHeight;
+  const rel = (el) => { const b = el.getBoundingClientRect(); return { left: (b.left - R.left) / z, top: (b.top - R.top) / z, width: b.width / z, height: b.height / z, bottom: (b.bottom - R.top) / z }; };
+  const C = rel(cl);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  if (getComputedStyle(svg).display === 'none') { svg.innerHTML = ''; return; }
+  const cx = C.left + C.width / 2, ct = C.top, cb = C.bottom;
+  const mk = '<defs><marker id="hd-ya" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd-ya"/></marker>'
+    + '<marker id="hd-ya-on" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="hd-ya on"/></marker></defs>';
+  const sen = [];
+  const hiku = (el, ue) => {
+    const B = rel(el), on = el.classList.contains('on');
+    const n = ue ? root.querySelectorAll('.hd-dai').length : root.querySelectorAll('.hd-tile').length;
+    const i = Array.prototype.indexOf.call(ue ? root.querySelectorAll('.hd-dai') : root.querySelectorAll('.hd-tile'), el);
+    const x0 = B.left + B.width / 2, y0 = ue ? B.bottom : B.top;
+    const x1 = cx + (i - (n - 1) / 2) * Math.min(26, C.width / (n + 1)), y1 = ue ? ct : cb;
+    const m = (y0 + y1) / 2;
+    sen.push('<path class="hd-sen' + (on ? ' on' : '') + '" marker-end="url(#hd-ya' + (on ? '-on' : '') + ')" d="M' + x0 + ',' + y0 + ' C' + x0 + ',' + m + ' ' + x1 + ',' + m + ' ' + x1 + ',' + y1 + '"/>');
+  };
+  root.querySelectorAll('.hd-dai').forEach(el => hiku(el, true));
+  root.querySelectorAll('.hd-tile').forEach(el => hiku(el, false));
+  svg.innerHTML = mk + sen.join('');
+}
+window.addEventListener('resize', () => { if (document.getElementById('hd')) hdSen(); });
 async function refreshHomeData(){
   await hdLoad().catch(() => null);
-  const box = document.getElementById('hm-root'); if (box) box.innerHTML = hdHtml();
+  const box = document.getElementById('hm-root'); if (box) { box.innerHTML = hdHtml(); requestAnimationFrame(hdSen); }
 }
